@@ -21,9 +21,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack the zip
         run: |
-          for f in port.zip Port.zip; do
-            if [ -f "$f" ]; then unzip -o "$f"; fi
+          echo "--- before"
+          ls -la
+          for f in *.zip *.ZIP; do
+            if [ -f "$f" ]; then
+              echo "unzipping $f"
+              unzip -o "$f"
+            fi
           done
+          if [ ! -f CMakeLists.txt ]; then
+            found=$(find . -maxdepth 3 -name CMakeLists.txt -not -path './.git/*' | head -n 1)
+            echo "CMakeLists found at: $found"
+            if [ -n "$found" ]; then
+              cp -r "$(dirname "$found")"/. .
+            fi
+          fi
+          echo "--- after"
+          ls -la
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
