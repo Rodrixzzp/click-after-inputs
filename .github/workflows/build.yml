@@ -21,23 +21,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack the zip
         run: |
-          echo "--- before"
-          ls -la
           for f in *.zip *.ZIP; do
-            if [ -f "$f" ]; then
-              echo "unzipping $f"
-              unzip -o "$f"
-            fi
+            if [ -f "$f" ]; then unzip -o "$f"; fi
           done
           if [ ! -f CMakeLists.txt ]; then
             found=$(find . -maxdepth 3 -name CMakeLists.txt -not -path './.git/*' | head -n 1)
-            echo "CMakeLists found at: $found"
             if [ -n "$found" ]; then
               cp -r "$(dirname "$found")"/. .
             fi
           fi
-          echo "--- after"
-          ls -la
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
@@ -45,6 +37,13 @@ jobs:
           cli: latest
           combine: true
           target: ${{ matrix.config.target }}
+      - name: Show compile errors
+        if: failure()
+        shell: bash
+        run: |
+          for d in build*/ ; do
+            cmake --build "$d" 2>&1 | grep -E "error:" -A2 | grep -v "^--$" | head -40 | sed 's/^/::error::/' || true
+          done
   package:
     name: Package builds
     runs-on: ubuntu-latest
