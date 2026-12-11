@@ -37,13 +37,32 @@ jobs:
           cli: latest
           combine: true
           target: ${{ matrix.config.target }}
-      - name: Show compile errors
-        if: failure()
-        shell: bash
+  report:
+    name: Errores
+    runs-on: ubuntu-latest
+    needs: build
+    if: failure()
+    permissions:
+      actions: read
+    steps:
+      - name: Collect the errors
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for d in build*/ ; do
-            cmake --build "$d" 2>&1 | grep -E "error:" -A2 | grep -v "^--$" | head -40 | sed 's/^/::error::/' || true
-          done
+          id=$(gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs --jq '.jobs[] | select(.name=="Android64") | .id')
+          gh api repos/${{ github.repository }}/actions/jobs/$id/logs > log.txt || true
+          grep -n "error:" -A3 log.txt | head -80 > errors.txt || true
+          {
+            echo '## Errores de compilacion (Android64)'
+            echo '```'
+            cat errors.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: log.txt
   package:
     name: Package builds
     runs-on: ubuntu-latest
